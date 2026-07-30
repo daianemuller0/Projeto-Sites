@@ -1,0 +1,80 @@
+// Prospector Local — schema completo (Fase 0).
+// Banco: SQLite local em ./data/prospector.db
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Lead {
+  id           String  @id @default(cuid())
+  placeId      String  @unique
+  nome         String
+  categoria    String
+  tipoLead     String? // "SEM_SITE" | "SITE_RUIM" — definido na auditoria
+  telefone     String? // formato E.164: +5511999999999
+  site         String? // null se não tem site
+  redeSocial   String? // se o "site" cadastrado era Instagram/Facebook, guardar aqui
+  endereco     String
+  bairro       String?
+  latitude     Float
+  longitude    Float
+  avaliacao    Float?
+  totalReviews Int     @default(0)
+  fotos        String  @default("[]") // JSON: array de URLs
+  horarios     String  @default("[]") // JSON
+  reviewsTexto String  @default("[]") // JSON: até 5 avaliações em texto
+  status       String  @default("NOVO")
+  anotacoes    String? // campo livre meu
+
+  coletadoEm DateTime @default(now())
+
+  auditoria Auditoria?
+  demo      Demo?
+
+  @@index([status])
+  @@index([tipoLead])
+  @@index([categoria])
+}
+
+model Auditoria {
+  id     String @id @default(cuid())
+  leadId String @unique
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  prioridade Int // 0-100. QUANTO MAIOR, MELHOR O LEAD. Ordena tudo no painel.
+
+  // Campos preenchidos só quando tipoLead = SITE_RUIM (null para SEM_SITE)
+  scoreSite         Int? // 0-100, qualidade do site atual. Menor = pior.
+  siteAcessivel     Boolean?
+  temHttps          Boolean?
+  temViewport       Boolean?
+  psiMobile         Int?
+  tempoCarregamento Float?
+  anoCopyright      Int?
+  temWhatsappNoSite Boolean?
+
+  // Campos preenchidos para os dois tipos
+  perfilCompleto Boolean @default(false) // tem foto, horário e telefone no Google
+  qtdFotos       Int     @default(0)
+
+  problemas  String   @default("[]") // JSON: frases prontas para eu usar na conversa
+  auditadoEm DateTime @default(now())
+}
+
+model Demo {
+  id     String @id @default(cuid())
+  leadId String @unique
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  slug          String    @unique
+  html          String // HTML completo, arquivo único
+  visualizacoes Int       @default(0)
+  primeiraVisu  DateTime?
+  ultimaVisu    DateTime?
+  geradoEm      DateTime  @default(now())
+}
